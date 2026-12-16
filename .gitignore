@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+data/
+backups/
+storage/
+test-results/
+playwright-report/
+*.log
+.env
+.env.local
+.env.test
+*.tsbuildinfo
+next-env.d.ts
+.run/
