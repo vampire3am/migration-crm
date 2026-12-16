@@ -901,6 +901,7 @@ model DocumentVersion {
   mimeType    String
   size        Int
   sha256      String
+  content     Bytes?
   scanStatus  String   @default("NOT_SCANNED")
   uploadedById String?
   createdAt   DateTime @default(now())

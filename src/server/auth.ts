@@ -68,17 +68,19 @@ export const getSession = cache(async () => {
   const s = await db.session.findUnique({ where: { tokenHash: sha256(t) }, include: { user: { include: { agency: true } } } });
   if (!s || s.expiresAt < new Date()) return null;
   if (s.user.status !== "ACTIVE" || s.user.agency?.suspendedAt) return null;
-  if (Date.now() - s.lastSeenAt.getTime() > 5 * 60_000) {
-    await db.session.update({ where: { id: s.id }, data: { lastSeenAt: new Date() } });
+  if (Date.now() - s.lastSeenAt.getTime() > 15 * 60_000) {
+    db.session.update({ where: { id: s.id }, data: { lastSeenAt: new Date() } }).catch(() => {});
   }
   return s;
 });
 
 async function loadPerms(agencyId: string, role: Role) {
-  const overrides = await db.rolePermission.findMany({ where: { agencyId, role } });
+  const [overrides, scopeSetting] = await Promise.all([
+    db.rolePermission.findMany({ where: { agencyId, role } }),
+    db.setting.findUnique({ where: { agencyId_key: { agencyId, key: "roleScopes" } } }),
+  ]);
   const perms = { ...DEFAULT_PERMISSIONS[role] };
   for (const o of overrides) perms[o.resource as Resource] = o.actions as Action[];
-  const scopeSetting = await db.setting.findUnique({ where: { agencyId_key: { agencyId, key: "roleScopes" } } });
   const scopes = (scopeSetting?.value as Record<string, Scope> | null) || {};
   return { perms, scope: (scopes[role] || DEFAULT_SCOPES[role] || "agency") as Scope };
 }

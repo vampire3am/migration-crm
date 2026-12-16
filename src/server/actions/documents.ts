@@ -83,7 +83,7 @@ export async function runOcrAction(id: string): Promise<ActionResult<{ text: str
     if (!ver.mimeType.startsWith("image/")) {
       throw new AppError("Built-in Tesseract OCR supports PNG/JPEG/WEBP images. Upload an image scan or review PDF directly.");
     }
-    const buf = await readPrivateFile(ver.storageKey);
+    const buf = await readPrivateFile(ver.storageKey, ver.content);
     const { createWorker } = await import("tesseract.js");
     const worker = await createWorker("eng");
     try {

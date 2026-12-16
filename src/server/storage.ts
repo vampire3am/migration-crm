@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 
 const MAX_BYTES = () => Number(process.env.MAX_UPLOAD_MB || 20) * 1024 * 1024;
 const ROOT = () => path.resolve(process.env.STORAGE_DIR || "./storage");
+export const useDbStorage = () => process.env.VERCEL === "1" || process.env.STORAGE_MODE === "db";
 
 const ALLOWED_MIMES: Record<string, (buf: Buffer) => boolean> = {
   "application/pdf": (b) => b.subarray(0, 5).toString("ascii") === "%PDF-",
@@ -31,19 +32,25 @@ export async function savePrivateFile(agencyId: string, file: File) {
   const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
   const safeAgency = agencyId.replace(/[^a-zA-Z0-9_-]/g, "");
   const key = `${safeAgency}/${crypto.randomUUID()}`;
-  const fullPath = path.join(ROOT(), key);
-  await fs.mkdir(path.dirname(fullPath), { recursive: true });
-  await fs.writeFile(fullPath, buf);
+
+  if (!useDbStorage()) {
+    const fullPath = path.join(ROOT(), key);
+    await fs.mkdir(path.dirname(fullPath), { recursive: true });
+    await fs.writeFile(fullPath, buf);
+  }
+
   return {
     storageKey: key,
     originalName: sanitizeFilename(file.name),
     mimeType: file.type,
     size: buf.length,
     sha256,
+    content: useDbStorage() ? buf : undefined,
   };
 }
 
-export async function readPrivateFile(storageKey: string) {
+export async function readPrivateFile(storageKey: string, dbContent?: Buffer | Uint8Array | null) {
+  if (dbContent) return Buffer.from(dbContent);
   const root = ROOT();
   const full = path.resolve(root, storageKey);
   if (!full.startsWith(root + path.sep)) throw new Error("Invalid storage path");

@@ -27,7 +27,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const ver = (versionId ? doc.versions.find((v) => v.id === versionId) : doc.versions[0]) || null;
   if (!ver) return NextResponse.json({ error: "No file uploaded for this document" }, { status: 404 });
 
-  const buf = await readPrivateFile(ver.storageKey);
+  const buf = await readPrivateFile(ver.storageKey, ver.content);
   await audit(ctx, "DOWNLOAD_DOCUMENT", "Document", doc.id, `Downloaded ${ver.originalName} (v${ver.versionNo})`);
 
   const inline = req.nextUrl.searchParams.get("inline") === "1";
