@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import type { Role, User } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -74,15 +75,23 @@ export const getSession = cache(async () => {
   return s;
 });
 
+const loadPermsCached = unstable_cache(
+  async (agencyId: string, role: Role) => {
+    const [overrides, scopeSetting] = await Promise.all([
+      db.rolePermission.findMany({ where: { agencyId, role } }),
+      db.setting.findUnique({ where: { agencyId_key: { agencyId, key: "roleScopes" } } }),
+    ]);
+    const perms = { ...DEFAULT_PERMISSIONS[role] };
+    for (const o of overrides) perms[o.resource as Resource] = o.actions as Action[];
+    const scopes = (scopeSetting?.value as Record<string, Scope> | null) || {};
+    return { perms, scope: (scopes[role] || DEFAULT_SCOPES[role] || "agency") as Scope };
+  },
+  ["role-perms"],
+  { revalidate: 60 },
+);
+
 async function loadPerms(agencyId: string, role: Role) {
-  const [overrides, scopeSetting] = await Promise.all([
-    db.rolePermission.findMany({ where: { agencyId, role } }),
-    db.setting.findUnique({ where: { agencyId_key: { agencyId, key: "roleScopes" } } }),
-  ]);
-  const perms = { ...DEFAULT_PERMISSIONS[role] };
-  for (const o of overrides) perms[o.resource as Resource] = o.actions as Action[];
-  const scopes = (scopeSetting?.value as Record<string, Scope> | null) || {};
-  return { perms, scope: (scopes[role] || DEFAULT_SCOPES[role] || "agency") as Scope };
+  return loadPermsCached(agencyId, role);
 }
 
 export const getCtx = cache(async (): Promise<Ctx | null> => {

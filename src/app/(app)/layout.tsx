@@ -1,11 +1,19 @@
+import { unstable_cache } from "next/cache";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/server/auth";
 import { AppShell } from "@/components/app-shell";
 
+const getAgencyHeader = unstable_cache(
+  async (agencyId: string) =>
+    db.agency.findUnique({ where: { id: agencyId }, select: { name: true, primaryColor: true } }),
+  ["agency-header"],
+  { revalidate: 300, tags: ["agency-header"] },
+);
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireStaff();
   const [agency, unreadNotifications] = await Promise.all([
-    db.agency.findUnique({ where: { id: ctx.agencyId }, select: { name: true, primaryColor: true } }),
+    getAgencyHeader(ctx.agencyId),
     db.notification.count({ where: { userId: ctx.user.id, readAt: null } }),
   ]);
 

@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { can, requireStaff } from "@/server/auth";
@@ -33,6 +33,7 @@ export default async function SettingsPage() {
       },
     });
     await audit(c, "UPDATE_SETTINGS", "Agency", c.agencyId, "Updated agency settings");
+    revalidateTag("agency-header");
     revalidatePath("/settings");
     revalidatePath("/", "layout");
   }
